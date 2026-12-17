@@ -42,9 +42,9 @@ jobs:
             exit 1
           fi
 
-          first_line=$(printf '%s\n' "$RELEASE_BODY" | sed -n '/[^[:space:]]/{s/\r$//;p;q;}')
-          if [[ "$first_line" != '> [!NOTE]' ]]; then
-            echo "Release description must begin with a NOTE callout, not a version heading." >&2
+          expected_url="https://doydl.studio/pages/software-solutions/numbr/changelog/#${TAG_NAME//./_}"
+          if [[ "$RELEASE_BODY" != "$expected_url" ]]; then
+            echo "Release description must contain only $expected_url." >&2
             exit 1
           fi
 
