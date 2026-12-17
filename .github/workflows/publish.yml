@@ -1,14 +1,19 @@
 name: Publish to PyPI
 
 on:
-  release:
-    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing published GitHub release tag (for example v3.6.6)
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   check-version:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'doydl-technologies/numbr'
     name: Validate release and check whether version is already published
     runs-on: ubuntu-latest
     outputs:
@@ -17,10 +22,21 @@ jobs:
       - name: Validate release metadata
         shell: bash
         env:
-          RELEASE_BODY: ${{ github.event.release.body }}
-          RELEASE_TITLE: ${{ github.event.release.name }}
-          TAG_NAME: ${{ github.event.release.tag_name }}
+          TAG_NAME: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          if [[ ! "$TAG_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Select a stable release tag such as v3.6.6." >&2
+            exit 1
+          fi
+          release=$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$TAG_NAME")
+          jq -e --arg tag "$TAG_NAME" \
+            '.tag_name == $tag and .draft == false and .prerelease == false' <<< "$release" >/dev/null
+          RELEASE_TITLE=$(jq -r '.name' <<< "$release")
+          RELEASE_BODY=$(jq -r '.body' <<< "$release")
           if [[ "$RELEASE_TITLE" != "$TAG_NAME" ]]; then
             echo "Release title must match tag ${TAG_NAME}." >&2
             exit 1
@@ -36,7 +52,7 @@ jobs:
         id: pypi
         shell: bash
         env:
-          TAG_NAME: ${{ github.event.release.tag_name }}
+          TAG_NAME: ${{ inputs.tag }}
         run: |
           version="${TAG_NAME#v}"
           status=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" \
@@ -64,16 +80,18 @@ jobs:
       - name: Check out released tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: refs/tags/${{ inputs.tag }}
       - name: Set up Python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: "3.13"
       - name: Verify tag matches package version
         shell: bash
+        env:
+          TAG_NAME: ${{ inputs.tag }}
         run: |
           version=$(python -c "import pathlib, tomllib; print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version'])")
-          test "v${version}" = "${{ github.event.release.tag_name }}"
+          test "v${version}" = "$TAG_NAME"
       - name: Build and validate
         run: |
           python -m pip install --upgrade build twine
