@@ -53,9 +53,10 @@ jobs:
         run: python -m twine check dist/*
       - name: Test the wheel in isolation
         run: |
+          expected_version=$(python -c 'import tomllib; from pathlib import Path; print(tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"])')
           python -m pip install --force-reinstall dist/*.whl
           cd /tmp
-          python -I -c "import numbr; assert numbr.__version__ == '3.6.5'; assert numbr.Cast('Ⅳ', 'Ordinal Word') == 'fourth'"
+          python -I -c "import sys; import numbr; assert numbr.__version__ == sys.argv[1], f'Expected {sys.argv[1]}, got {numbr.__version__}'; assert numbr.Cast('Ⅳ', 'Ordinal Word') == 'fourth'" "$expected_version"
       - name: Upload distributions
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
