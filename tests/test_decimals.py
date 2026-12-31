@@ -43,7 +43,7 @@
 # SOFTWARE.
 #
 
-from decimal import Decimal
+from decimal import Decimal, Inexact, localcontext
 
 import pytest
 
@@ -125,10 +125,34 @@ def test_decimal_to_words_rejects_values_outside_documented_domain():
     assert numbr.decimalToWords(Decimal("1e24")) is None
 
 
-@pytest.mark.parametrize("value", [Decimal("1.050"), Decimal("-12.0070"), Decimal("0.0")])
+@pytest.mark.parametrize(
+    "value",
+    [
+        Decimal("1.050"),
+        Decimal("-12.0070"),
+        Decimal("0.0"),
+        Decimal("-0"),
+        Decimal("-0.00"),
+        Decimal("-1.23456789012345678901234567890"),
+    ],
+)
 def test_decimal_word_round_trip_preserves_sign_and_exponent(value):
     result = numbr.wordsToDecimal(numbr.decimalToWords(value))
     assert result.as_tuple() == value.as_tuple()
+
+
+@pytest.mark.parametrize(
+    ("words", "expected"),
+    [
+        ("minus one thousand two hundred thirty-four", Decimal("-1234")),
+        ("negative one point two three four zero", Decimal("-1.2340")),
+    ],
+)
+def test_words_to_decimal_ignores_context_precision(words, expected):
+    with localcontext() as context:
+        context.prec = 3
+        context.traps[Inexact] = True
+        assert numbr.wordsToDecimal(words).as_tuple() == expected.as_tuple()
 
 
 def test_cast_converts_between_decimal_numbers_and_words():
