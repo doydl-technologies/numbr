@@ -277,6 +277,7 @@ numbr supports eight major numeric representations.
 Decimal phrases such as `"one point zero five"` are cardinal-word forms.
 
 Digits after `point` are interpreted individually, preserving precision and trailing zeros.
+`wordsToDecimal("negative zero point zero zero")` returns `Decimal("-0.00")`, preserving the sign as well.
 
 **⚠️ Important:** English-word parsing is designed for numeric expressions, not unrestricted natural-language interpretation.
 

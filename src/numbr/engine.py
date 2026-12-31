@@ -753,7 +753,7 @@ def wordsToDecimal(s: str) -> Optional[Decimal]:
         if integer is None:
             return None
         result = Decimal(integer)
-        return -result if is_negative else result
+        return result.copy_negate() if is_negative else result
 
     if text.count("point") != 1:
         return None
@@ -773,7 +773,7 @@ def wordsToDecimal(s: str) -> Optional[Decimal]:
 
     fractional_digits = "".join(digit_values[word] for word in fractional_words)
     result = Decimal(f"{whole}.{fractional_digits}")
-    return -result if is_negative else result
+    return result.copy_negate() if is_negative else result
 
 
 def ordinalWordsToInt(s: str, to_num: bool = False, thousands_sep: bool = False, sep: str = ","):
